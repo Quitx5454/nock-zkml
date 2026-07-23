@@ -1,0 +1,245 @@
+diff --git a/hoon/apps/roswell/lib.hoon b/hoon/apps/roswell/lib.hoon
+index bf2d011..75b0761 100644
+--- a/hoon/apps/roswell/lib.hoon
++++ b/hoon/apps/roswell/lib.hoon
+@@ -102,7 +102,18 @@
+ ++  compute
+   |=  [s=* f=*]
+   ^-  *
+-  -:(fink:fock [s f] ~)
++  -:(fink:fock [s f])
++::
++::  zkML PoC fork: prove and verify an arbitrary Nock computation [s f]
++++  prove-nock
++  |=  [v=proof-version s=* f=*]
++  ^-  prove-result:sp
++  (prove-nock:prv v s f)
++::
++++  verify-nock
++  |=  [p=proof:sp s=* f=*]
++  ^-  ?
++  (verify-nock:vrf p s f 0)
+ ::
+ ++  puzzles-list
+   ^-  (list [noun-digest:tip5 noun-digest:tip5])
+diff --git a/hoon/apps/roswell/roswell.hoon b/hoon/apps/roswell/roswell.hoon
+index faf2d31..6ee1f9a 100644
+--- a/hoon/apps/roswell/roswell.hoon
++++ b/hoon/apps/roswell/roswell.hoon
+@@ -424,11 +424,35 @@
+     [%exit -.res]~
+   ::
+       %compute
+-    ~&  compute+nock.c
+-    =/  res  (compute:lib ;;([* *] nock.c))
+-    ~&  >>  res
+-    :_  k
+-    [%exit 0]~
++    ::  zkML PoC fork: prove + verify an arbitrary [subject formula]
++    ::  computation with the Nock zkVM STARK, then save the proof.
++    ::  input noun is [version subject formula], version in {0 1 2}.
++    =/  [v=@ s=* f=*]  ;;([@ * *] nock.c)
++    =/  ver=proof-version:z
++      ?:  =(v 0)  %0
++      ?:  =(v 1)  %1
++      %2
++    ~&  zkml-version+ver
++    ~&  %zkml-computing
++    =/  prod  (compute:lib s f)
++    ~&  zkml-product+prod
++    ~&  %zkml-proving
++    =/  res=prove-result:sp
++      ~>(%bout (prove-nock:lib ver s f))
++    ?.  ?=(%& -.res)
++      ~&  zkml-prove-failed+p.res
++      :_  k
++      [%exit 1]~
++    =/  p=proof:sp  p.res
++    =/  size  (met 3 (jam p))
++    ~&  zkml-proof-size-bytes+size
++    ~&  %zkml-verifying
++    =/  ok=?  ~>(%bout (verify-nock:lib p s f))
++    ~&  zkml-verified+ok
++    :_  k(test-proof `p)
++    :~  [%file %write 'zkml-proof.jam' (jam p)]
++        [%exit ?:(ok 0 1)]
++    ==
+   ::
+       %dec-benchmark
+     |^
+diff --git a/hoon/common/nock-prover.hoon b/hoon/common/nock-prover.hoon
+index 52e86ed..d36018e 100644
+--- a/hoon/common/nock-prover.hoon
++++ b/hoon/common/nock-prover.hoon
+@@ -22,6 +22,11 @@
+   |=  input=prover-input:stark-prover
+   (prove:prover input)
+ ::
++::  zkML PoC fork: prove an arbitrary Nock computation [s f]
++++  prove-nock
++  |=  [v=proof-version s=* f=*]
++  (prove-nock:prover v s f)
++::
+ ++  snapshot
+   |=  input=prover-input:stark-prover
+   (snapshot:prover input)
+diff --git a/hoon/common/nock-verifier.hoon b/hoon/common/nock-verifier.hoon
+index d9e6164..fcf3d68 100644
+--- a/hoon/common/nock-verifier.hoon
++++ b/hoon/common/nock-verifier.hoon
+@@ -21,4 +21,9 @@
+ ++  verify
+   |=  [=proof override=(unit (list term)) eny=@]
+   (verify:verifier proof override eny)
++::
++::  zkML PoC fork: verify a proof of an arbitrary Nock computation [s f]
++++  verify-nock
++  |=  [=proof s=* f=* eny=@]
++  (verify-nock:verifier proof s f eny)
+ --
+diff --git a/hoon/common/stark/prover.hoon b/hoon/common/stark/prover.hoon
+index c385613..910313f 100644
+--- a/hoon/common/stark/prover.hoon
++++ b/hoon/common/stark/prover.hoon
+@@ -146,6 +146,65 @@
+         ==
+   [version header nonce pow-len s f prod return]
+ ::
++::  +prove-nock: prove an arbitrary Nock computation [s f]  (zkML PoC fork)
++::
++::    identical to +prove except the caller supplies subject and formula
++::    directly instead of deriving them from the mining puzzle. The %puzzle
++::    proof object is filled with a zeroed header/nonce and len=0; the
++::    forked verifier arm (+verify-nock) takes [s f] as arguments and
++::    ignores those fields.
++++  prove-nock
++  |=  [version=proof-version s=* f=*]
++  ^-  prove-result
++  =/  [prod=* return=fock-return]  (fink:fock [s f])
++  =/  nock-common=_nock-common-v0-v1
++    ?-  version
++      %0  nock-common-v0-v1
++      %1  nock-common-v0-v1
++      %2  nock-common-v2
++    ==
++  =/  compute-funcs=table-funcs
++    ?-  version
++      %0  funcs:compute-table-v0-v1
++      %1  funcs:compute-table-v0-v1
++      %2  funcs:compute-table-v2
++    ==
++  =/  compute-common=static-table-common
++    ?-  version
++      %0  static:common:compute-table-v0-v1
++      %1  static:common:compute-table-v0-v1
++      %2  static:common:compute-table-v2
++    ==
++  =/  memory-funcs=table-funcs
++    ?-  version
++      %0  funcs:memory-table-v0-v1
++      %1  funcs:memory-table-v0-v1
++      %2  funcs:memory-table-v2
++    ==
++  =/  memory-common=static-table-common
++    ?-  version
++      %0  static:common:memory-table-v0-v1
++      %1  static:common:memory-table-v0-v1
++      %2  static:common:memory-table-v2
++    ==
++  =/  pre=preprocess-data
++    ?-  version
++      %0  p.pre-0-1.prep.stark-config
++      %1  p.pre-0-1.prep.stark-config
++      %2  p.pre-2.prep.stark-config
++    ==
++  =/  zero-digest=noun-digest:tip5  [0 0 0 0 0]
++  %-  %~  generate-proof
++        prove-door
++      :*  nock-common
++          compute-funcs
++          compute-common
++          memory-funcs
++          memory-common
++          pre
++        ==
++  [version zero-digest zero-digest 0 s f prod return]
++::
+ ++  snapshot
+   ~/  %snapshot
+   |=  prover-input
+diff --git a/hoon/common/stark/verifier.hoon b/hoon/common/stark/verifier.hoon
+index 8ba5019..d5df34b 100644
+--- a/hoon/common/stark/verifier.hoon
++++ b/hoon/common/stark/verifier.hoon
+@@ -33,6 +33,31 @@
+   %-  ~(. verify test-mode)
+   [proof override verifier-eny]
+ ::
++::  +verify-nock: verify a proof of an arbitrary Nock computation [s f]
++::    (zkML PoC fork). Same protocol as +verify but the statement's
++::    subject and formula are supplied by the caller instead of being
++::    re-derived from the mining puzzle commitment.
++++  verify-nock
++  =|  test-mode=_|
++  |=  [=proof s=* f=* verifier-eny=@]
++  ^-  ?
++  =/  nock-common=_nock-common-v0-v1
++    ?-  version.proof
++      %0  nock-common-v0-v1
++      %1  nock-common-v0-v1
++      %2  nock-common-v2
++    ==
++  =/  pre=preprocess-data
++    ?-  version.proof
++      %0  p.pre-0-1.prep.stark-config
++      %1  p.pre-0-1.prep.stark-config
++      %2  p.pre-2.prep.stark-config
++    ==
++  ::
++  =/  vn  ~(verify-nock verify-door [nock-common pre])
++  %-  ~(. vn test-mode)
++  [proof s f verifier-eny]
++::
+ ++  verify-door
+   ~/  %verify-door
+   |_  [nock-common=_nock-common-v0-v1 pre=preprocess-data]
+@@ -41,17 +66,36 @@
+     =|  test-mode=_|
+     |=  [=proof override=(unit (list term)) verifier-eny=@]
+     ^-  ?
+-    =/  args  [proof override verifier-eny test-mode]
++    =/  args  [proof override verifier-eny test-mode ~]
++    -:(mule |.((verify-inner args)))
++  ::
++  ::  +verify-nock: like +verify but for a caller-supplied [s f]
++  ::    statement (zkML PoC fork); skips puzzle-nock re-derivation.
++  ++  verify-nock
++    =|  test-mode=_|
++    |=  [=proof s=* f=* verifier-eny=@]
++    ^-  ?
++    =/  args  [proof ~ verifier-eny test-mode `[s f]]
+     -:(mule |.((verify-inner args)))
+   ::
+   ++  verify-inner
+     ~/  %verify-inner
+-    |=  [=proof override=(unit (list term)) verifier-eny=@ test-mode=?]
++    |=  $:  =proof
++            override=(unit (list term))
++            verifier-eny=@
++            test-mode=?
++            custom=(unit [s=* f=*])
++        ==
+     ^-  verify-result
+     ?>  =(~ hashes.proof)
+     =^  puzzle  proof
+       =^(c proof ~(pull proof-stream proof) ?>(?=(%puzzle -.c) c^proof))
+-    =/  [s=* f=*]  (puzzle-nock commitment.puzzle nonce.puzzle len.puzzle)
++    ::  zkML PoC fork: when custom is set, the statement [s f] comes from
++    ::  the caller; otherwise re-derive it from the puzzle as before.
++    =/  [s=* f=*]
++      ?~  custom
++        (puzzle-nock commitment.puzzle nonce.puzzle len.puzzle)
++      u.custom
+     ::
+     ::  get computation in raw noun form
+     ?>  (based-noun p.puzzle)
