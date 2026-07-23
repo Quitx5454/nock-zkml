@@ -1,8 +1,95 @@
 # nock-zkml
 
-**A real STARK proof of a neural-network inference, generated and verified with [nockchain](https://github.com/nockchain/nockchain)'s own zkVM — off-chain, via a ~160-line Hoon fork and zero Rust changes.**
+**STARK-proved neural-network inference on [nockchain](https://github.com/nockchain/nockchain)'s own zkVM — off-chain, via a ~160-line Hoon fork and zero Rust changes.**
 
-All four inferences of a 2-layer MLP computing XOR, proved and verified on an Apple M2 (16 GB):
+**Round 2** replaces round 1's circuit encoding with *advice-witnessed constraint circuits*: the per-MAC cost drops from exponential in fan-in to **~10–14 trace rows, linear**, verified end-to-end up to a full 784-input MNIST-width binarized neuron in a single proof. Full research logs: [REPORT2.md](REPORT2.md) (round 2) and [REPORT.md](REPORT.md) (round 1).
+
+All measured on an Apple M2 / 16 GB, v2 (current mining) tables, `log-expand-factor 6`, `security-level 50`:
+
+| circuit (binarized, ±1 weights) | trace heights [mem, compute] | prove | verify | proof | peak RSS |
+|---|---|---|---|---|---|
+| XOR MLP 2-2-1 — round-1 encoding | [256, 128] | 4.9 s | 256 ms | 86.8 KB | – |
+| XOR MLP 2-2-1 — round-2 encoding | [512, 256] | 9.7 s | 256 ms | 102.7 KB | 1.4 GB |
+| 16→4 (64 MACs) | [2048, 2048] | 39.9 s | 253 ms | 154.6 KB | 1.7 GB |
+| 64→8 (512 MACs) | [16384, 8192] | 341 s | 276 ms | 624.7 KB | 6.7 GB |
+| **784→1 — one MNIST-width neuron** | [16384, 8192] | **397 s** | 267 ms | 626.6 KB | 7.0 GB |
+| 64→16 (1024 MACs) | [32768, 16384] | 829 s | 319 ms | 1.16 MB | 7.2 GB |
+| 64→8 **+ 4 packed XOR inferences** | [16384, 8192] | 353 s (+4.6%) | 263 ms | 625.9 KB (unchanged) | 7.7 GB |
+| 256→16→10 (4256 MACs) | [131072, 65536] | **DNF > 2 h** (see below) | – | – | 1.65 GB flat |
+
+Yes, the round-2 XOR is *slower* than round 1's: the advice machinery has fixed overhead that dominates at toy scale. The point is the asymptotics — round 1's encoding could not express any real neuron at all (analytic cost, fan-in *n* ⇒ ~17·2ⁿ cells: fan-in 16 ≈ 1.1 M cells; fan-in 784 ≈ 10²³⁸), round 2 does 784 MACs in one [16384]-row proof.
+
+## What this is (and isn't)
+
+Nockchain's consensus is secured by a zkVM: a STARK prover/verifier over Nock computations (Goldilocks field, tip5 hashing), normally locked to the mining puzzle. This project forks the two arms that hardwire the puzzle so the same prover/verifier accept an arbitrary `[subject formula]` pair, then compiles binarized neural-network inference into the fragment of Nock the zkVM's tables actually support.
+
+Scope-honesty:
+
+- **experimental proof-of-concept**, not a product;
+- **off-chain and self-verified** — the proof is checked by nockchain's own STARK verifier arm, but nothing is posted on chain;
+- **verifiable inference, not private inference** — the subject (inputs, weights-as-indicator-data, witnesses) and formula are public inputs to the verifier. Nothing here hides the model or the data;
+- **MNIST-scale is reachable only chunked** — one full-width neuron per proof works today (~397 s each ⇒ a 784→16→10 BNN ≈ 17 proofs ≈ 1.8 h); a single-proof MNIST needs upstream prover fixes (see REPORT2 §10).
+
+## Round 2: the corrected fragment law
+
+Round 1 established the provable fragment empirically and derived the discipline "every formula cell noun globally unique". Round 2 shows that rule is **sufficient but over-conservative**. The actual law enforced by the tables (all versions) is per-*position* decode counting:
+
+> For every cell noun *n* in the formula tree:
+> `#positions(n) × [n ever decoded] == #decode-events(n)`.
+
+So **sharing is legal wherever every occurrence is evaluated exactly once — i.e. everywhere outside `op6` branches**. Six probe programs back this (all prove *and* verify; jams in [`probes/`](probes/)): duplicate reads, reads shared across formulas, exact duplicate subformulas, duplicate `INC`-chains, and even subject/formula noun collisions (round 1's collision failure was an unequal-evaluation case, not the collision itself). Two more facts that matter at scale: `op0` may read the same axis any number of times (the memory table carries per-axis counts), and axes are field elements, so subjects must be *balanced* trees, not deep right-nested lists.
+
+## Round 2: advice-witnessed circuits (`codegen/nockml3.py`)
+
+Instead of *computing* the network in the formula — where every reuse of a computed value must duplicate its subtree, which is what made round-1 costs exponential — every intermediate value (accumulator partials, activation bits, range-check partials) is a **witness in the boot subject**, and the formula is a flat constraint checker evaluated by **one grand `op5`**, with no `op6` anywhere:
+
+```
+subject = [ slots-tree   mirror-tree ]           (axes 2, 3)
+formula = [ [5 LHS-tuple [0 3]]  output-reads ]
+```
+
+The LHS is a balanced cons tree of O(1)-cost check expressions (`op0` reads, `op4` increment chains, `op5` equalities); `[0 3]` reads a *mirror* region of the subject shaped exactly like it, holding the value each check must produce. A mirror leaf is also *storage*: later checks read it by axis, and since `op5` yields 0/1, advice defined by an equality check is a **bit by construction** — bit range checks are free. A binary MAC is two checks whose mirror targets are `x`/`¬x`; **a −1 weight is just swapping the two targets**. Step thresholds are proven by witnessing the bits of `z = s + 2^m − t` with a forced recomposition chain. The formula is a deterministic public function of the network alone (verified: identical across inputs); inputs, weights and 99% of mirror leaves are auditor-checkable by an O(|subject|) scan, and tampering with any witness flips the public valid-flag (tested). Details and soundness argument: REPORT2 §4.
+
+## Round 2: measured cost model, and where the wall actually is
+
+```
+memory height  = pad2(#cells(subject) + #cells(formula) + 1)
+compute height = pad2(#formula evaluations + 1)
+prove time     ≈ 20 ms × memory height     (linear up to 2^14)
+verify time    ≈ 250–320 ms                (flat)
+```
+
+The model is exact on every run in the table above. The surprise: **the wall is a superlinear prover phase, not RAM and not trace size.** Measured per-row cost: 20.8 ms @2^14 → 25.3 ms @2^15 (+22 % over linear) → DNF in 2 h @2^17, CPU-bound with RSS flat at 1.65 GB and zero swap. Practical single-proof envelope on this machine: 2^14 comfortable, 2^15 usable, 2^17 out. Because heights pad to powers of two, capacity under the boundary is nearly free — packing 4 extra XOR inferences into the 64→8 proof left heights and proof size unchanged (+4.6 % prove time).
+
+## Round 2: the v0/v1 loop question — answered, No
+
+Round 1 left open whether the older v0/v1 tables (whose memory table has a per-row `input` column) support derived subjects, i.e. loops. Tested: a loop-free MLP verifies under v0/v1/v2 alike; the looping variant and an isolated derived-subject `op0` fail **identically** under all three versions (`Nock 0 multiset` / `decode multiset terminal comparison check failed`). Root cause in code: v0/v1's `++build` is byte-identical to v2's — the op0 multiset is keyed to the boot subject only, and `++extend` fills the per-row `input` column of every row with the same boot-subject fingerprint. The plumbing for generality exists and is never fed. Matrix jams in [`probes/`](probes/); analysis in REPORT2 §2.
+
+## Reproduce
+
+```sh
+git clone https://github.com/Quitx5454/nock-zkml && cd nock-zkml
+./run.sh        # round-1 pipeline: pinned checkout, patch, build, prove XOR
+```
+
+`run.sh` sets up the pinned nockchain checkout (`ae8cb25`), applies `patches/zkml-fork.patch` (~160 lines of Hoon, no Rust changes; applies cleanly with `git apply --check`), builds `hoonc` + the roswell kernel (~15 min one-time) and `roswell`. Round 2 then runs through the same binary:
+
+```sh
+cd inputs
+python3 ../codegen/nockml3.py xor            # 4 XOR proofs, round-2 encoding
+python3 ../codegen/nockml3.py net 64 8       # random ±1-weight 64->8 net
+python3 ../codegen/nockml3.py net 784 1      # one MNIST-width neuron (~7 min)
+python3 ../codegen/nockml3.py pack           # the packing demo
+python3 ../codegen/nockml3.py stats          # predicted heights, no proving
+# or feed any checked-in circuit directly:
+../nockchain/target/release/roswell compute --nock nn3-784-1.jam
+```
+
+`nockml3.py` builds each circuit, runs an exact static checker for the table invariants (the per-position decode law), proves, verifies, and reports heights/timings/RSS. Set `ROSWELL=/path/to/roswell` if your binary lives elsewhere.
+
+## Round 1 (kept for the record)
+
+Round 1 proved the pipeline itself: all four inferences of a 2-2-1 step-activation MLP computing XOR, generated by `codegen/nockml2.py` under the conservative unique-noun discipline:
 
 | input x | output [y, dot] | prove | verify | STARK proof |
 |---|---|---|---|---|
@@ -11,60 +98,13 @@ All four inferences of a 2-layer MLP computing XOR, proved and verified on an Ap
 | (1,0) | [1 1] | 4.83 s | 270 ms | 85,536 B |
 | (1,1) | [0 2] | 4.98 s | 253 ms | 86,864 B |
 
-The actual proofs are checked in under [`proofs/`](proofs/) (~86 KB each). `y` is the classification, `dot` the pre-activation sum, both public outputs of the proved statement `Nock(subject, formula) = product`.
+Its three findings stand (with round-2 refinements in parentheses):
 
-## What this is (and isn't)
+1. **The zkVM interprets Nock opcodes 0–8 only** — 9/10/11 crash in the trace interpreter (`fock`), so compiled Hoon cannot be proven; provable computations must be generated raw Nock.
+2. **Opcode 0 (axis ≠ 1) is only sound against the boot subject** — no subject-threaded recursion, no loops. (Round 2: confirmed for v0/v1 as well, root-caused.)
+3. **The decode-multiset invariant** rules out data-dependent re-evaluation. (Round 2: sharpened to the per-position law above — equal-count sharing is legal.)
 
-Nockchain's consensus is secured by a zkVM: a STARK prover/verifier over Nock computations (Goldilocks field, tip5 hashing), normally locked to the mining puzzle. This project forks the two arms that hardwire the puzzle so the same prover/verifier accept an arbitrary `[subject formula]` pair, then compiles a tiny quantized MLP — 2-2-1, step activations, weights `[[1 1],[1 1]]`, thresholds 1/2, output `h1 AND NOT h2` = XOR — into the fragment of Nock the zkVM's tables actually support, and proves its inference end to end.
-
-Scope-honesty:
-
-- **experimental proof-of-concept**, not a product;
-- **off-chain and self-verified** — the proof is checked by nockchain's own STARK verifier arm, but nothing is posted on chain;
-- **tiny model** — a 2-2-1 XOR network, not MNIST-scale (see *the scaling wall* below).
-
-## Reproduce
-
-```sh
-git clone https://github.com/Quitx5454/nock-zkml && cd nock-zkml
-./run.sh
-```
-
-`run.sh` performs exactly these steps (requirements: `rustup`, `python3`, `git`, ~10 GB disk):
-
-```sh
-# 1. pinned upstream checkout (the patch base)
-git clone nockchain @ ae8cb257f1414a154b048b5f6496e96a260db14e   # into ./nockchain/
-
-# 2. the fork
-git apply patches/zkml-fork.patch                # 6 Hoon files, ~160 lines
-
-# 3. toolchain + kernel  (the hoonc kernel compile is ~15 min, one-time)
-cargo build --release -p hoonc
-target/release/hoonc --new --data-dir target/hoonc-data \
-  --output roswell.jam hoon/apps/roswell/roswell.hoon hoon
-mv roswell.jam assets/roswell.jam
-cargo build --release -p roswell
-
-# 4. generate the circuit (runs the invariant checker) and prove
-( cd inputs && python3 ../codegen/nockml2.py 2 )
-./nockchain/target/release/roswell compute --nock inputs/mlp-10.jam
-# -> %zkml-product [1 1] ... %zkml-verified %.y, proof written to zkml-proof.jam
-```
-
-The patch is verified to `git apply --check` cleanly against commit `ae8cb25`.
-
-## The key technical finding: the provable fragment of Nock
-
-Three facts about the zkVM, established by code reading plus per-opcode bisection (full evidence in [REPORT.md](REPORT.md)):
-
-1. **The zkVM interprets Nock opcodes 0–8 only** — 9/10/11 crash in the trace interpreter (`fock`). Compiled Hoon uses 9/10/11 pervasively, so *compiled Hoon cannot be proven*; provable computations must be generated raw Nock.
-2. **Opcode 0 (axis ≠ 1) is only sound against the boot subject.** The memory table's multiset argument covers only the boot `[subject formula]` trees, in every table version. This rules out subject-threaded recursion — i.e. **no loops**.
-3. **The decode-multiset invariant**: the memory table credits each formula noun per *tree position* (0/1 flag) while the compute table counts *actual decode events*. A proof only verifies when every formula cell noun is evaluated exactly as often as it occurs — violated by reused subformulas, by nouns shared between evaluated code and untaken branches, and by loops.
-
-The sound fragment is therefore **loop-free, branching, straight-line arithmetic circuits with globally unique formula nouns** — which quantized NN inference fits naturally. `codegen/nockml2.py` generates the network in that form (a private subject slot per input read, per-site salted constants) and statically checks all three invariants before proving.
-
-The mining puzzle satisfies these constraints by construction (64 distinct clauses, each evaluated once, no subject changes), which is why the boundary was invisible until something else was pushed through the prover. `codegen/nockml.py` is the counter-example kept for documentation: a freely-looping variant of the same MLP with genuine recursive add/mul — it **proves** (18.9 s, 113 KB) but is *correctly rejected* by the verifier's linking checks. The verifier rejecting dozens of honest-but-inexpressible traces during this work is also decent evidence it is not a rubber stamp.
+`codegen/nockml.py` remains the documented counter-example: a freely-looping variant that **proves** (18.9 s, 113 KB) but is *correctly rejected* by the verifier's linking checks. The verifier rejecting dozens of honest-but-inexpressible traces across both rounds is decent evidence it is not a rubber stamp.
 
 ## The fork
 
@@ -77,20 +117,22 @@ The mining puzzle satisfies these constraints by construction (64 distinct claus
 
 No Rust changes: the existing `roswell compute --nock <file.jam>` CLI drives everything. The Rust zkVM jets hook only inner math arms, so the fork collides with nothing. Soundness of the forked statement: the proof binds `[s f]` and the product through the Fiat–Shamir challenges and the verifier's linking checks (size/dyck/leaf fingerprints vs. table terminals) — the same binding mining relies on, minus the puzzle provenance.
 
-## The scaling wall, and the path forward
-
-Because the fragment is loop-free, everything must unroll into unique-noun circuit form. An MNIST-scale MLP (784-dim quantized dot products as increment/branch chains) would push trace heights into the millions of rows; table heights pad to powers of two and the FRI domain is 64× the max height, so a single-proof MNIST inference is likely hours+/many GB on a laptop, if it fits at all. The realistic route is **many small per-neuron/per-layer proofs plus recursive composition** — the same direction nockchain's own Logos / ai-pow-zk work ([PR #145](https://github.com/nockchain/nockchain/pull/145)) and [Plonky3-recursion](https://github.com/nockchain/Plonky3-recursion) are taking for proof-of-useful-work. The honest fix for *general* Nock is upstream: extending the memory table to cover derived subjects and decode counts.
-
 ## Repository layout
 
 ```
-patches/zkml-fork.patch   the fork (against nockchain @ ae8cb25)
-codegen/nockml2.py        disciplined circuit codegen + invariant checker + jam serializer
-codegen/nockml.py         looping variant (documents the fragment boundary)
-inputs/mlp-*.jam          [version subject formula] nouns fed to roswell compute
-proofs/proof-mlp-*.jam    the four recorded STARK proofs (evidence)
-run.sh                    one-command reproduction
-REPORT.md                 full research log: verification of prior claims, bisections, root causes
+patches/zkml-fork.patch     the fork (against nockchain @ ae8cb25)
+codegen/nockml3.py          round 2: advice-witnessed codegen + exact invariant checker + runner
+codegen/nockml2.py          round 1: unique-noun codegen + invariant checker
+codegen/nockml.py           looping variant (documents the fragment boundary)
+inputs/nn3-*.jam            round-2 circuits ([version subject formula] nouns)
+inputs/pack-*.jam           the packing demo pair
+inputs/mlp-*.jam            round-1 XOR circuits
+probes/p1..p6.jam           the sharing-law probes
+probes/*-v0.jam, *-v1.jam   the v0/v1 loop-question matrix
+proofs/                     recorded STARK proofs (round 1 XOR ×4; round 2:
+                            xor-11, 64→16, 784→1)
+run.sh                      one-command round-1 reproduction
+REPORT.md / REPORT2.md      full research logs
 ```
 
 ## Credit & license
