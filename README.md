@@ -6,6 +6,8 @@
 
 **Round 3 — full MNIST, chunked & chained.** An actual trained binarized 784-16-10 MLP (**85.56 % honest test accuracy**) classifying an actual MNIST digit, proved as **17 STARK proofs chained by public I/O**: 16 layer-1 proofs (one 784→1 neuron each) + 1 layer-2 proof (16→10 accumulators). All 17 verify with public valid-flag 0; the chain check confirms layer-1's 16 activation bits equal layer-2's audited input region and the on-chain argmax equals the plaintext prediction (class 7); a single-advice-slot tamper flips the valid-flag to 1. **102 min total prover compute, ~9.9 MB proof material.** Full artifacts, table, and reproduce steps: [mnist/](mnist/) — [mnist/RESULTS.md](mnist/RESULTS.md).
 
+**For the nockchain zkVM teams:** [FINDINGS.md](FINDINGS.md) collects the prover/verifier observations from this experiment — a superlinear prover phase past trace height 2^14, the unpopulated v0/v1 per-row input column, and the exact provable-fragment boundary — written up as data points, not change requests.
+
 All measured on an Apple M2 / 16 GB, v2 (current mining) tables, `log-expand-factor 6`, `security-level 50`:
 
 | circuit (binarized, ±1 weights) | trace heights [mem, compute] | prove | verify | proof | peak RSS |
