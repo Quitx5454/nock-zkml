@@ -1,0 +1,140 @@
+{
+ "digit_label": 7,
+ "plaintext_pred": 7,
+ "checks": {
+  "A_all_verified_flag0": {
+   "total": 17,
+   "have_results": 17,
+   "missing": [],
+   "all_verified": true,
+   "all_flag0": true,
+   "flags": {
+    "L1-n00": 0,
+    "L1-n01": 0,
+    "L1-n02": 0,
+    "L1-n03": 0,
+    "L1-n04": 0,
+    "L1-n05": 0,
+    "L1-n06": 0,
+    "L1-n07": 0,
+    "L1-n08": 0,
+    "L1-n09": 0,
+    "L1-n10": 0,
+    "L1-n11": 0,
+    "L1-n12": 0,
+    "L1-n13": 0,
+    "L1-n14": 0,
+    "L1-n15": 0,
+    "L2": 0
+   }
+  },
+  "B_layer1_bits_match_plaintext": {
+   "h_onchain": [
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    1,
+    1,
+    0,
+    1,
+    0,
+    1,
+    1
+   ],
+   "h_plaintext": [
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    1,
+    1,
+    0,
+    1,
+    0,
+    1,
+    1
+   ],
+   "match": true
+  },
+  "C_chain_link": {
+   "layer2_audited_input": [
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    1,
+    1,
+    0,
+    1,
+    0,
+    1,
+    1
+   ],
+   "layer1_output_bits": [
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    0,
+    1,
+    1,
+    1,
+    0,
+    1,
+    0,
+    1,
+    1
+   ],
+   "match": true
+  },
+  "D_final_classification": {
+   "accs_onchain": [
+    8,
+    7,
+    9,
+    10,
+    8,
+    7,
+    6,
+    13,
+    6,
+    7
+   ],
+   "scores": [
+    -3,
+    -3,
+    -1,
+    1,
+    -2,
+    -1,
+    -4,
+    4,
+    -3,
+    -3
+   ],
+   "argmax_pred": 7,
+   "matches_plaintext": true,
+   "matches_true_label": true
+  }
+ },
+ "CHAIN_VERIFIED": true
+}

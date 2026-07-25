@@ -50,9 +50,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from nockml import jam, cue
 
-ROSWELL = os.environ.get(
-    "ROSWELL",
-    os.path.join(HERE, "..", "nockchain", "target", "release", "roswell"))
+ROSWELL = "/Users/osmanoguzhankirik/Desktop/researchnockchain/nockchain/target/release/roswell"
 
 # ---------------- noun helpers (iterative) ----------------
 
@@ -125,6 +123,31 @@ def build_multi(nets, k_group=3):
     for x, layers in nets:
         all_outs.extend(_add_net(C, x, layers, k_group, zero, one))
     return _assemble(C, all_outs)
+
+def build_layer_sums(x, W, k_group=3):
+    """One MAC layer, x bits in {0,1}, rows of W in {+-1}. Outputs the RAW
+       accumulators (acc_k = signed_k + nn_k, nn_k = #neg weights in row k),
+       NOT thresholded. product = [valid-flag [acc_0 .. acc_{K-1}]].
+       Same slot layout as build_multi: [const0 const1 x-raw... advice...]."""
+    C = CB()
+    zero = C.slot(0, 'const'); one = C.slot(1, 'const')
+    xs = [C.slot(b, 'input') for b in x]
+    cur = [(xs[i], x[i]) for i in range(len(x))]
+    outs = []
+    for wrow in W:
+        n = len(wrow)
+        acc_ref, s_val = zero, 0
+        for g0 in range(0, n, k_group):
+            idx = range(g0, min(g0 + k_group, n)); kg = len(idx)
+            v = sum((cur[i][1] if wrow[i] > 0 else 1 - cur[i][1]) for i in idx)
+            s_val += v
+            acc = C.slot(s_val, 'advice')
+            for i in range(kg + 1):
+                C.chk(EQ(acc, INC(acc_ref, i)), 0 if v == i else 1, 'auditor')
+            acc_ref = acc
+        outs.append((acc_ref, s_val))
+    return _assemble(C, outs)
+
 
 def _add_net(C, x, layers, k_group, zero, one):
     xs = [C.slot(b, 'input') for b in x]          # raw input (audited)

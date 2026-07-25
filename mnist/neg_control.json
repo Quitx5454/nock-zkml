@@ -1,0 +1,17 @@
+{
+ "tampered_slot": 786,
+ "axis": 2809,
+ "orig": 2,
+ "new": 3,
+ "ref_flag_honest": 0,
+ "ref_flag_tampered": 1,
+ "onchain_flag": 1,
+ "onchain_product": [
+  1,
+  0
+ ],
+ "stark_verified": true,
+ "exit_code": 0,
+ "wall_s": 447.4,
+ "NEG_CONTROL_PASS": true
+}

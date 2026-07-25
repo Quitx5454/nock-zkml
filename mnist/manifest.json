@@ -1,0 +1,428 @@
+{
+ "meta": {
+  "digit_class": 7,
+  "digit_index": 0,
+  "label": 7,
+  "pred": 7,
+  "h": [
+   0,
+   0,
+   0,
+   1,
+   0,
+   0,
+   0,
+   0,
+   1,
+   1,
+   1,
+   0,
+   1,
+   0,
+   1,
+   1
+  ],
+  "a1": [
+   -27,
+   -17,
+   -3,
+   -9,
+   -25,
+   3,
+   -25,
+   -47,
+   19,
+   -9,
+   1,
+   -7,
+   37,
+   -13,
+   33,
+   9
+  ],
+  "acc2": [
+   8,
+   7,
+   9,
+   10,
+   8,
+   7,
+   6,
+   13,
+   6,
+   7
+  ],
+  "nn2": [
+   11,
+   10,
+   10,
+   9,
+   11,
+   8,
+   9,
+   8,
+   11,
+   10
+  ],
+  "score": [
+   -3,
+   -3,
+   -1,
+   1,
+   -2,
+   -1,
+   -4,
+   4,
+   -3,
+   -3
+  ],
+  "beta2": [
+   0,
+   0,
+   0,
+   0,
+   1,
+   0,
+   -1,
+   -1,
+   2,
+   0
+  ],
+  "theta1": [
+   3,
+   7,
+   19,
+   -17,
+   7,
+   21,
+   1,
+   -5,
+   0,
+   -12,
+   -13,
+   13,
+   12,
+   0,
+   8,
+   -5
+  ]
+ },
+ "chunks": [
+  {
+   "name": "L1-n00",
+   "ver": 2,
+   "kind": "layer1",
+   "neuron": 0,
+   "expect_flag": 0,
+   "expect_out": 0,
+   "nslots": 1059,
+   "ninput": 784,
+   "input_slot0": 2,
+   "first_advice_slot": 786,
+   "mem": 11758,
+   "evals": 8530,
+   "heights": [
+    16384,
+    16384
+   ]
+  },
+  {
+   "name": "L1-n01",
+   "ver": 2,
+   "kind": "layer1",
+   "neuron": 1,
+   "expect_flag": 0,
+   "expect_out": 0,
+   "nslots": 1059,
+   "ninput": 784,
+   "input_slot0": 2,
+   "first_advice_slot": 786,
+   "mem": 11758,
+   "evals": 8530,
+   "heights": [
+    16384,
+    16384
+   ]
+  },
+  {
+   "name": "L1-n02",
+   "ver": 2,
+   "kind": "layer1",
+   "neuron": 2,
+   "expect_flag": 0,
+   "expect_out": 0,
+   "nslots": 1059,
+   "ninput": 784,
+   "input_slot0": 2,
+   "first_advice_slot": 786,
+   "mem": 11823,
+   "evals": 8595,
+   "heights": [
+    16384,
+    16384
+   ]
+  },
+  {
+   "name": "L1-n03",
+   "ver": 2,
+   "kind": "layer1",
+   "neuron": 3,
+   "expect_flag": 0,
+   "expect_out": 1,
+   "nslots": 1059,
+   "ninput": 784,
+   "input_slot0": 2,
+   "first_advice_slot": 786,
+   "mem": 11827,
+   "evals": 8599,
+   "heights": [
+    16384,
+    16384
+   ]
+  },
+  {
+   "name": "L1-n04",
+   "ver": 2,
+   "kind": "layer1",
+   "neuron": 4,
+   "expect_flag": 0,
+   "expect_out": 0,
+   "nslots": 1059,
+   "ninput": 784,
+   "input_slot0": 2,
+   "first_advice_slot": 786,
+   "mem": 11774,
+   "evals": 8546,
+   "heights": [
+    16384,
+    16384
+   ]
+  },
+  {
+   "name": "L1-n05",
+   "ver": 2,
+   "kind": "layer1",
+   "neuron": 5,
+   "expect_flag": 0,
+   "expect_out": 0,
+   "nslots": 1059,
+   "ninput": 784,
+   "input_slot0": 2,
+   "first_advice_slot": 786,
+   "mem": 11771,
+   "evals": 8543,
+   "heights": [
+    16384,
+    16384
+   ]
+  },
+  {
+   "name": "L1-n06",
+   "ver": 2,
+   "kind": "layer1",
+   "neuron": 6,
+   "expect_flag": 0,
+   "expect_out": 0,
+   "nslots": 1059,
+   "ninput": 784,
+   "input_slot0": 2,
+   "first_advice_slot": 786,
+   "mem": 11721,
+   "evals": 8493,
+   "heights": [
+    16384,
+    16384
+   ]
+  },
+  {
+   "name": "L1-n07",
+   "ver": 2,
+   "kind": "layer1",
+   "neuron": 7,
+   "expect_flag": 0,
+   "expect_out": 0,
+   "nslots": 1059,
+   "ninput": 784,
+   "input_slot0": 2,
+   "first_advice_slot": 786,
+   "mem": 11795,
+   "evals": 8567,
+   "heights": [
+    16384,
+    16384
+   ]
+  },
+  {
+   "name": "L1-n08",
+   "ver": 2,
+   "kind": "layer1",
+   "neuron": 8,
+   "expect_flag": 0,
+   "expect_out": 1,
+   "nslots": 1059,
+   "ninput": 784,
+   "input_slot0": 2,
+   "first_advice_slot": 786,
+   "mem": 11820,
+   "evals": 8592,
+   "heights": [
+    16384,
+    16384
+   ]
+  },
+  {
+   "name": "L1-n09",
+   "ver": 2,
+   "kind": "layer1",
+   "neuron": 9,
+   "expect_flag": 0,
+   "expect_out": 1,
+   "nslots": 1059,
+   "ninput": 784,
+   "input_slot0": 2,
+   "first_advice_slot": 786,
+   "mem": 11721,
+   "evals": 8493,
+   "heights": [
+    16384,
+    16384
+   ]
+  },
+  {
+   "name": "L1-n10",
+   "ver": 2,
+   "kind": "layer1",
+   "neuron": 10,
+   "expect_flag": 0,
+   "expect_out": 1,
+   "nslots": 1059,
+   "ninput": 784,
+   "input_slot0": 2,
+   "first_advice_slot": 786,
+   "mem": 11743,
+   "evals": 8515,
+   "heights": [
+    16384,
+    16384
+   ]
+  },
+  {
+   "name": "L1-n11",
+   "ver": 2,
+   "kind": "layer1",
+   "neuron": 11,
+   "expect_flag": 0,
+   "expect_out": 0,
+   "nslots": 1059,
+   "ninput": 784,
+   "input_slot0": 2,
+   "first_advice_slot": 786,
+   "mem": 11750,
+   "evals": 8522,
+   "heights": [
+    16384,
+    16384
+   ]
+  },
+  {
+   "name": "L1-n12",
+   "ver": 2,
+   "kind": "layer1",
+   "neuron": 12,
+   "expect_flag": 0,
+   "expect_out": 1,
+   "nslots": 1059,
+   "ninput": 784,
+   "input_slot0": 2,
+   "first_advice_slot": 786,
+   "mem": 11908,
+   "evals": 8680,
+   "heights": [
+    16384,
+    16384
+   ]
+  },
+  {
+   "name": "L1-n13",
+   "ver": 2,
+   "kind": "layer1",
+   "neuron": 13,
+   "expect_flag": 0,
+   "expect_out": 0,
+   "nslots": 1059,
+   "ninput": 784,
+   "input_slot0": 2,
+   "first_advice_slot": 786,
+   "mem": 11837,
+   "evals": 8609,
+   "heights": [
+    16384,
+    16384
+   ]
+  },
+  {
+   "name": "L1-n14",
+   "ver": 2,
+   "kind": "layer1",
+   "neuron": 14,
+   "expect_flag": 0,
+   "expect_out": 1,
+   "nslots": 1059,
+   "ninput": 784,
+   "input_slot0": 2,
+   "first_advice_slot": 786,
+   "mem": 11833,
+   "evals": 8605,
+   "heights": [
+    16384,
+    16384
+   ]
+  },
+  {
+   "name": "L1-n15",
+   "ver": 2,
+   "kind": "layer1",
+   "neuron": 15,
+   "expect_flag": 0,
+   "expect_out": 1,
+   "nslots": 1059,
+   "ninput": 784,
+   "input_slot0": 2,
+   "first_advice_slot": 786,
+   "mem": 11842,
+   "evals": 8614,
+   "heights": [
+    16384,
+    16384
+   ]
+  },
+  {
+   "name": "L2",
+   "ver": 2,
+   "kind": "layer2",
+   "expect_flag": 0,
+   "expect_out": [
+    8,
+    7,
+    9,
+    10,
+    8,
+    7,
+    6,
+    13,
+    6,
+    7
+   ],
+   "nslots": 78,
+   "ninput": 16,
+   "input_slot0": 2,
+   "first_advice_slot": 18,
+   "mem": 1729,
+   "evals": 1211,
+   "heights": [
+    2048,
+    2048
+   ]
+  }
+ ]
+}

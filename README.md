@@ -4,6 +4,8 @@
 
 **Round 2** replaces round 1's circuit encoding with *advice-witnessed constraint circuits*: the per-MAC cost drops from exponential in fan-in to **~10–14 trace rows, linear**, verified end-to-end up to a full 784-input MNIST-width binarized neuron in a single proof. Full research logs: [REPORT2.md](REPORT2.md) (round 2) and [REPORT.md](REPORT.md) (round 1).
 
+**Round 3 — full MNIST, chunked & chained.** An actual trained binarized 784-16-10 MLP (**85.56 % honest test accuracy**) classifying an actual MNIST digit, proved as **17 STARK proofs chained by public I/O**: 16 layer-1 proofs (one 784→1 neuron each) + 1 layer-2 proof (16→10 accumulators). All 17 verify with public valid-flag 0; the chain check confirms layer-1's 16 activation bits equal layer-2's audited input region and the on-chain argmax equals the plaintext prediction (class 7); a single-advice-slot tamper flips the valid-flag to 1. **102 min total prover compute, ~9.9 MB proof material.** Full artifacts, table, and reproduce steps: [mnist/](mnist/) — [mnist/RESULTS.md](mnist/RESULTS.md).
+
 All measured on an Apple M2 / 16 GB, v2 (current mining) tables, `log-expand-factor 6`, `security-level 50`:
 
 | circuit (binarized, ±1 weights) | trace heights [mem, compute] | prove | verify | proof | peak RSS |
